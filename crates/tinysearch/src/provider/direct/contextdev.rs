@@ -108,12 +108,7 @@ pub(super) fn unwrap(
         }) else {
             continue;
         };
-        let Some(title) = row
-            .get("title")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        else {
+        let Some(title) = row.get("title").and_then(Value::as_str).map(str::trim) else {
             continue;
         };
         results.push(json!({"url":url,"title":title,"snippet":snippet(row)?}));

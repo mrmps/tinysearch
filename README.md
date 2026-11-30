@@ -228,7 +228,8 @@ query-relevant Highlights by default. Successful passages become snippets;
 when a page has no passages, its description is labelled as a description.
 Partial collections are rejected rather than presented as complete.
 In the generic Search role, longer queries remain available to other configured
-providers; explicitly selecting Context.dev keeps its 500-character limit.
+providers; its 500-character limit applies when pinned or when it is the only
+available Search provider.
 Configure `providers.contextdev` with a credential to enable it. Context.dev API usage
 is billed to that provider account. OpenHuman also needs a module release and
 a host credentials/settings entry before users can select this provider.

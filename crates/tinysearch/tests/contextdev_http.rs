@@ -292,7 +292,7 @@ async fn unusable_rows_are_skipped_before_trimming() -> TestResult<()> {
         json!({"url":"file:///tmp/secret","title":"Bad"}),
         json!({"url":"https://user:password@example.test","title":"Bad"}),
         json!({"url":"","title":"Bad"}),
-        json!({"url":"https://no-title.test","title":" "}),
+        json!({"url":"https://no-title.test"}),
         Value::Null,
     ];
     rows.push(hit("HTTPS://rust.test"));
@@ -315,11 +315,14 @@ async fn empty_titles_keep_successful_passages_and_source_links() -> TestResult<
         row["title"] = json!(title);
         let (response, _) = fixture(json!({"results":[row]}), json!({"query":"rust"})).await?;
         assert_eq!(response.status, SearchStatus::Ok);
-        assert_eq!(response.results.len(),1);
+        assert_eq!(response.results.len(), 1);
         assert_eq!(response.results[0].title, "");
-        assert_eq!(response.results[0].snippet.as_deref(), Some("First relevant passage.\nSecond passage."));
+        assert_eq!(
+            response.results[0].snippet.as_deref(),
+            Some("First relevant passage.\nSecond passage.")
+        );
         assert_eq!(response.citations[0].url, "https://untitled.test");
-        let rendered = tinysearch_bus::render::render_markdown(&response,"rust",1);
+        let rendered = tinysearch_bus::render::render_markdown(&response, "rust", 1);
         assert!(rendered.contains("[Untitled](https://untitled.test)"));
     }
     Ok(())
@@ -333,7 +336,7 @@ async fn malformed_and_all_unusable_payloads_are_not_successful_empty() -> TestR
         json!({"results":null}),
         json!({"results":{}}),
         json!({"results":[{"url":"file:///tmp/secret","title":"Bad"}]}),
-        json!({"results":[{"url":"https://bad.test","title":" "}]}),
+        json!({"results":[{"url":"https://bad.test","title":42}]}),
         json!({"results":[{"url":"https://bad.test","title":"Bad","highlights":{"code":42,"highlights":[]}}]}),
         json!({"results":[{"url":"https://bad.test","title":"Bad","highlights":{"code":"SUCCESS","highlights":"bad"}}]}),
         json!({"results":[{"url":"https://bad.test","title":"Bad","highlights":{"code":"SUCCESS","highlights":[42]}}]}),
