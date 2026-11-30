@@ -262,7 +262,8 @@ async fn loaded_artifact_lists_and_executes_search_tools() -> Result<(), Box<dyn
 }
 
 #[tokio::test]
-async fn loaded_artifact_executes_contextdev_with_inline_highlights() -> Result<(), Box<dyn Error>> {
+async fn loaded_artifact_executes_contextdev_with_inline_highlights() -> Result<(), Box<dyn Error>>
+{
     let (_staged, artifact) = staged_test_artifact()?;
     let server = MockServer::start().await;
     Mock::given(method("POST"))
@@ -280,21 +281,33 @@ async fn loaded_artifact_executes_contextdev_with_inline_highlights() -> Result<
         .await;
     let (host, client, broker) = start_bus().await?;
     let _broker = AbortOnDrop(broker);
-    host.load_file_with_config(&artifact, serde_json::json!({
-        "providers":{"contextdev":{"credential":"fixture-key","base_url":server.uri()}}
-    }))?;
-    wait_until_serving(&client,names::INTERFACE,Duration::from_secs(5)).await?;
-    let proxy = client.proxy(names::INTERFACE,names::OBJECT_PATH,names::INTERFACE)?;
-    let listed: ListToolsResponse = call(&proxy,names::methods::LIST_TOOLS,()).await?;
-    assert_eq!(listed.tools.len(),1);
-    let response: ExecuteToolResponse = call(&proxy,names::methods::EXECUTE_TOOL,
-        (ExecuteToolRequest{name:names::tools::WEB_SEARCH.into(),
-            arguments:serde_json::json!({"query":"rust async","max_results":1})},)).await?;
-    assert_eq!(response.provider,"contextdev");
-    assert_eq!(response.role,Some(tinysearch::Role::Search));
-    assert_eq!(response.results[0].snippet.as_deref(),Some("Native module passage"));
-    assert_eq!(response.citations[0].url,"https://rust.test");
+    host.load_file_with_config(
+        &artifact,
+        serde_json::json!({
+            "providers":{"contextdev":{"credential":"fixture-key","base_url":server.uri()}}
+        }),
+    )?;
+    wait_until_serving(&client, names::INTERFACE, Duration::from_secs(5)).await?;
+    let proxy = client.proxy(names::INTERFACE, names::OBJECT_PATH, names::INTERFACE)?;
+    let listed: ListToolsResponse = call(&proxy, names::methods::LIST_TOOLS, ()).await?;
+    assert_eq!(listed.tools.len(), 1);
+    let response: ExecuteToolResponse = call(
+        &proxy,
+        names::methods::EXECUTE_TOOL,
+        (ExecuteToolRequest {
+            name: names::tools::WEB_SEARCH.into(),
+            arguments: serde_json::json!({"query":"rust async","max_results":1}),
+        },),
+    )
+    .await?;
+    assert_eq!(response.provider, "contextdev");
+    assert_eq!(response.role, Some(tinysearch::Role::Search));
+    assert_eq!(
+        response.results[0].snippet.as_deref(),
+        Some("Native module passage")
+    );
+    assert_eq!(response.citations[0].url, "https://rust.test");
     server.verify().await;
-    wait_until_idle(&host,"tinysearch",Duration::from_secs(5)).await?;
+    wait_until_idle(&host, "tinysearch", Duration::from_secs(5)).await?;
     Ok(())
 }

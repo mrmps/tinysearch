@@ -35,13 +35,19 @@ fn invalid_response() -> Error {
 /// Keeps passages only when their per-page status is successful. A description
 /// is a search snippet, not evidence that the page was successfully read.
 fn snippet(item: &Value) -> Result<Option<String>> {
-    let description = item.get("description").and_then(Value::as_str)
-        .map(str::trim).filter(|s|!s.is_empty())
-        .map(|s|format!("Description: {s}"));
-    let Some(highlights) = item.get("highlights").filter(|v|!v.is_null()) else {
+    let description = item
+        .get("description")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("Description: {s}"));
+    let Some(highlights) = item.get("highlights").filter(|v| !v.is_null()) else {
         return Ok(description);
     };
-    let code = highlights.get("code").and_then(Value::as_str).ok_or_else(invalid_response)?;
+    let code = highlights
+        .get("code")
+        .and_then(Value::as_str)
+        .ok_or_else(invalid_response)?;
     if code != "SUCCESS" {
         return Ok(description);
     }
@@ -50,10 +56,19 @@ fn snippet(item: &Value) -> Result<Option<String>> {
         return Ok(description);
     }
     let passages = passages.as_array().ok_or_else(invalid_response)?;
-    let text = passages.iter().map(|v|v.as_str().ok_or_else(invalid_response))
-        .collect::<Result<Vec<_>>>()?.into_iter()
-        .filter(|s|!s.trim().is_empty()).collect::<Vec<_>>().join("\n");
-    Ok(if text.is_empty() { description } else { Some(text) })
+    let text = passages
+        .iter()
+        .map(|v| v.as_str().ok_or_else(invalid_response))
+        .collect::<Result<Vec<_>>>()?
+        .into_iter()
+        .filter(|s| !s.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    Ok(if text.is_empty() {
+        description
+    } else {
+        Some(text)
+    })
 }
 
 /// Maps successful search hits onto the existing bounded result normalizer.
@@ -62,22 +77,49 @@ pub(super) fn unwrap(
     config: &ProviderConfig,
     value: &Value,
 ) -> Result<Value> {
-    if value.get("partial").is_some_and(|v|v != &Value::Bool(false)) {
-        return Err(Error::ProviderUnavailable("Context.dev returned incomplete search results".into()));
+    if value
+        .get("partial")
+        .is_some_and(|v| v != &Value::Bool(false))
+    {
+        return Err(Error::ProviderUnavailable(
+            "Context.dev returned incomplete search results".into(),
+        ));
     }
-    let rows = value.get("results").and_then(Value::as_array).ok_or_else(invalid_response)?;
-    let limit = request.arguments.get("max_results").and_then(Value::as_u64)
-        .or(config.max_results).unwrap_or(5).clamp(1,20);
+    let rows = value
+        .get("results")
+        .and_then(Value::as_array)
+        .ok_or_else(invalid_response)?;
+    let limit = request
+        .arguments
+        .get("max_results")
+        .and_then(Value::as_u64)
+        .or(config.max_results)
+        .unwrap_or(5)
+        .clamp(1, 20);
     let mut results = Vec::new();
     for row in rows {
-        let Some(url) = row.get("url").and_then(Value::as_str).filter(|url|{
-            Url::parse(url).is_ok_and(|u|matches!(u.scheme(),"http"|"https")
-                && u.host_str().is_some() && u.username().is_empty() && u.password().is_none())
-        }) else { continue; };
-        let Some(title) = row.get("title").and_then(Value::as_str).map(str::trim)
-            .filter(|s|!s.is_empty()) else { continue; };
+        let Some(url) = row.get("url").and_then(Value::as_str).filter(|url| {
+            Url::parse(url).is_ok_and(|u| {
+                matches!(u.scheme(), "http" | "https")
+                    && u.host_str().is_some()
+                    && u.username().is_empty()
+                    && u.password().is_none()
+            })
+        }) else {
+            continue;
+        };
+        let Some(title) = row
+            .get("title")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
         results.push(json!({"url":url,"title":title,"snippet":snippet(row)?}));
-        if results.len() as u64 >= limit { break; }
+        if results.len() as u64 >= limit {
+            break;
+        }
     }
     if !rows.is_empty() && results.is_empty() {
         return Err(invalid_response());
