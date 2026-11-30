@@ -226,8 +226,10 @@ posts to `https://api.context.dev/v1/web/search` with bearer authentication,
 the query (up to 500 characters), and 1–20 results, requesting inline
 query-relevant Highlights by default. Successful passages become snippets;
 when a page has no passages, its description is labelled as a description.
-Partial collections are rejected rather than presented as complete. Configure
-`providers.contextdev` with a credential to enable it. Context.dev API usage
+Partial collections are rejected rather than presented as complete.
+In the generic Search role, longer queries remain available to other configured
+providers; explicitly selecting Context.dev keeps its 500-character limit.
+Configure `providers.contextdev` with a credential to enable it. Context.dev API usage
 is billed to that provider account. OpenHuman also needs a module release and
 a host credentials/settings entry before users can select this provider.
 

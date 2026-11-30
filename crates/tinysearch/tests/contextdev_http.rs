@@ -598,3 +598,76 @@ async fn search_role_uses_native_fallback_and_explicit_provider_pinning() -> Tes
     assert_eq!(error, Error::RateLimited);
     Ok(())
 }
+
+#[tokio::test]
+async fn long_generic_queries_can_use_another_configured_provider() -> TestResult<()> {
+    let server = MockServer::start().await;
+    Mock::given(path("/search"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "results":[{"url":"https://tavily.test","title":"Tavily","content":"Other provider"}]
+        })))
+        .mount(&server)
+        .await;
+    let mut config = configuration(&server.uri());
+    config.presentation.mode = PresentationMode::Roles;
+    config
+        .presentation
+        .roles
+        .insert(Role::Search, vec!["contextdev".into(), "tavily".into()]);
+    config.providers.insert(
+        "tavily".into(),
+        ProviderConfig {
+            credential: Some("tavily-fixture".into()),
+            base_url: Some(server.uri()),
+            ..ProviderConfig::default()
+        },
+    );
+    let service = SearchService::with_builtins(config.clone());
+    for query in ["x".repeat(501), "🧭".repeat(501)] {
+        let response = service
+            .execute_tool(ExecuteToolRequest {
+                name: "web_search_tool".into(),
+                arguments: json!({"query":query}),
+            })
+            .await?;
+        assert_eq!(response.provider, "tavily");
+        assert_eq!(response.fallback_from.len(), 0);
+        let error = service
+            .execute_tool(ExecuteToolRequest {
+                name: "web_search_tool".into(),
+                arguments: json!({"query":query,"provider":"contextdev"}),
+            })
+            .await
+            .err()
+            .ok_or("pinned overlong query succeeded")?;
+        assert_eq!(error, Error::InvalidArguments);
+    }
+    let requests = server
+        .received_requests()
+        .await
+        .ok_or("requests unavailable")?;
+    assert_eq!(requests.len(), 2);
+    assert!(requests.iter().all(|r| r.url.path() == "/search"));
+    for sent in requests {
+        let body: Value = serde_json::from_slice(&sent.body)?;
+        assert_eq!(
+            body["query"]
+                .as_str()
+                .ok_or("query missing")?
+                .chars()
+                .count(),
+            501
+        );
+    }
+    config.providers.remove("tavily");
+    let error = SearchService::with_builtins(config)
+        .execute_tool(ExecuteToolRequest {
+            name: "web_search_tool".into(),
+            arguments: json!({"query":"x".repeat(501)}),
+        })
+        .await
+        .err()
+        .ok_or("only overlong provider succeeded")?;
+    assert_eq!(error, Error::InvalidArguments);
+    Ok(())
+}
