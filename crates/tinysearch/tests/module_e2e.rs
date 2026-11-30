@@ -273,7 +273,7 @@ async fn loaded_artifact_executes_contextdev_with_inline_highlights() -> Result<
             "highlightsOptions":{"enabled":true}
         })))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "results":[{"url":"https://rust.test","title":"Rust",
+            "results":[{"url":"https://rust.test","title":"",
                 "highlights":{"code":"SUCCESS","highlights":["Native module passage"]}}]
         })))
         .expect(1)
@@ -302,6 +302,7 @@ async fn loaded_artifact_executes_contextdev_with_inline_highlights() -> Result<
     .await?;
     assert_eq!(response.provider, "contextdev");
     assert_eq!(response.role, Some(tinysearch::Role::Search));
+    assert_eq!(response.results[0].title, "");
     assert_eq!(
         response.results[0].snippet.as_deref(),
         Some("Native module passage")
